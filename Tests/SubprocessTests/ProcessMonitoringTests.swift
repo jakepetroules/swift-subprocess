@@ -442,7 +442,10 @@ extension SubprocessProcessMonitoringTests {
     @Test func testResourceUsageChargesOnlyCPUTimeNotWallTime() async throws {
         let result = try await run(self.longRunningProcess(withTimeOutSeconds: 1), output: .discarded)
         #expect(result.terminationStatus.isSuccess)
-        #expect(try #require(result.resourceUsage.peakMemoryUsage) > 0)
+        // Only that it was reported, not that it is nonzero: a child that sleeps
+        // is almost never on the CPU, and FreeBSD samples resident memory on
+        // clock ticks, so `sleep` can legitimately report 0.
+        #expect(result.resourceUsage.peakMemoryUsage != nil)
         #if !os(Windows)
         // The child slept for a second; almost none of that is its own CPU.
         //
