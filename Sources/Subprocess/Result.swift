@@ -26,16 +26,16 @@ import SystemPackage
 /// | Property | Darwin, Linux, Android, FreeBSD, OpenBSD | Windows |
 /// |---|---|---|
 /// | ``userTime``, ``systemTime`` | Always | Unless the query fails |
-/// | ``peakMemoryUsage`` | Always | Unless the query fails |
+/// | ``peakMemoryUsage`` | Always, but an upper bound on Linux and Android | Unless the query fails |
 /// | Page faults, context switches | Always | `nil` |
 ///
 /// On Unix, the kernel generally also charges a child with the usage of any
 /// descendants that child waited for. On Windows, only the child process
 /// itself is counted.
 ///
-/// Measurements are sampled by the kernel, so a process that exits almost
-/// immediately can report zero for any of them. For example, FreeBSD samples
-/// resident memory on clock ticks.
+/// Measurements are sampled by the kernel, so a process that uses little CPU,
+/// such as one that exits immediately or mostly sleeps, can report zero for
+/// any of them. For example, FreeBSD samples resident memory on clock ticks.
 public struct ResourceUsage: Sendable {
     /// The total time the process spent executing in user mode.
     public var userTime: Duration?
@@ -47,6 +47,15 @@ public struct ResourceUsage: Sendable {
     ///
     /// This is the peak resident set size on Unix, and the peak working set
     /// size on Windows.
+    ///
+    /// On Linux and Android, this is an upper bound on the child's own peak
+    /// rather than an exact measurement. The kernel carries a process's memory
+    /// accounting across `exec`, and a new child inherits it from its parent,
+    /// so the value is never lower than the parent's resident size when the
+    /// child was created. It can be as high as the parent's peak where the
+    /// spawn shares the parent's address space until `exec`, as `posix_spawn`
+    /// does in glibc and musl. The value is exact whenever the child's own
+    /// peak is higher than that, and no other measurement is affected.
     public var peakMemoryUsage: Int?
 
     /// The number of page faults serviced without any I/O, such as by

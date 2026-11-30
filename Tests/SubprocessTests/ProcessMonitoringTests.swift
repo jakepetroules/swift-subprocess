@@ -457,6 +457,13 @@ extension SubprocessProcessMonitoringTests {
     }
 
     #if !os(Windows)
+    #if !os(Linux) && !os(Android)
+    // Not run on Linux or Android, where `peakMemoryUsage` is documented as an
+    // upper bound: the kernel carries memory accounting across `exec`, so a
+    // child inherits its parent's resident size as a floor. Both children here
+    // then report the test runner's own, much larger, peak. The unit scaling
+    // this guards is covered independent of the kernel by
+    // `testResourceUsageInterpretsRusage`.
     @Test func testResourceUsagePeakMemoryUsageScalesWithAllocation() async throws {
         let allocation = 32 * 1024 * 1024
         let small = try await run(self.allocatingProcess(bytes: 1024), output: .discarded)
@@ -470,6 +477,7 @@ extension SubprocessProcessMonitoringTests {
         #expect(largePeak > allocation / 2)
         #expect(largePeak > smallPeak)
     }
+    #endif
 
     @Test func testResourceUsageIsReportedForSignaledProcess() async throws {
         // The child busies itself first and then kills itself, rather than being
